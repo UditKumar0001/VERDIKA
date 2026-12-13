@@ -2327,14 +2327,17 @@ export default function NewApplication({ publicCompany = null }) {
                 </div>
               </div>
             ) : (
-              <div className="wizard-actions">
-                <button type="button" className="btn-secondary" onClick={goToPrevStep}>
-                  ← Back to Documents
-                </button>
-                <button type="button" className="submit-btn-primary" onClick={handleSubmit}>
-                  Execute AI Underwriting Pipeline →
-                </button>
-              </div>
+              <>
+                {error && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{error}</div>}
+                <div className="wizard-actions">
+                  <button type="button" className="btn-secondary" onClick={goToPrevStep}>
+                    ← Back to Documents
+                  </button>
+                  <button type="button" className="submit-btn-primary" onClick={handleSubmit} disabled={submitting}>
+                    {submitting ? 'Executing AI Underwriting...' : 'Execute AI Underwriting Pipeline →'}
+                  </button>
+                </div>
+              </>
             )}
           </div>
         )}
