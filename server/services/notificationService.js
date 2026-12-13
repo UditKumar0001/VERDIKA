@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import PDFDocument from 'pdfkit';
 import { Notification } from '../models/Notification.js';
+import { User } from '../models/User.js';
 import { logger } from '../utils/logger.js';
 import { config } from '../config/env.js';
 
@@ -127,13 +128,20 @@ export async function sendEmail({
   if (transporter) {
     logger.info(`[Email Service] Attempting fallback delivery via SMTP (${process.env.SMTP_HOST || 'smtp.gmail.com'})...`);
     try {
-      const sendResult = await transporter.sendMail({
+      const mailOptions = {
         from: process.env.SMTP_FROM || `"${senderName}" <${process.env.SMTP_USER}>`,
         to,
         subject,
         text,
         html
-      });
+      };
+      if (attachments && attachments.length > 0) {
+        mailOptions.attachments = attachments.map((a) => ({
+          filename: a.filename,
+          content: a.content
+        }));
+      }
+      const sendResult = await transporter.sendMail(mailOptions);
       logger.info(`✅ [SMTP Delivery SUCCESS]: Message ID ${sendResult?.messageId}`);
       return {
         success: true,
@@ -189,34 +197,51 @@ function formatPoliteRejectionReason(application, customNotes) {
  */
 export function formatDecisionEmail({ application, decision, customNotes }) {
   const merchantData = application.merchant_data || {};
-  const businessName = merchantData.business_name || application.applicantName || 'Valued Business Partner';
-  const recipientEmail = merchantData.applicant_email || merchantData.email || 'merchant@example.com';
+  const businessName = merchantData.business_name || merchantData.businessName || application.applicantName || 'Valued Business Partner';
+  const recipientEmail = (
+    merchantData.applicant_email ||
+    merchantData.email ||
+    application.applicant_email ||
+    ''
+  ).trim();
   const appId = application.id || 'N/A';
   const statusToken = application.id;
-  const statusUrl = `http://localhost:5173/status/${statusToken}`;
+  const baseClientUrl = (config.clientOrigin || 'https://verdika.vercel.app').replace(/\/$/, '');
+  const statusUrl = `${baseClientUrl}/status/${statusToken}`;
 
-  const isApproved = decision.toLowerCase().includes('approve');
-  const isRejected = decision.toLowerCase().includes('reject');
+  const normDec = String(decision || '').toLowerCase();
+  const isApproved = normDec.includes('approve');
+  const isRejected = normDec.includes('reject') || normDec.includes('decline');
 
-  const decisionLabel = isApproved ? 'APPROVED' : isRejected ? 'REJECTED' : 'NEEDS MANUAL REVIEW';
+  const decisionLabel = isApproved ? 'APPROVED' : isRejected ? 'DECLINED' : 'NEEDS MANUAL REVIEW';
   const badgeColor = isApproved ? '#10b981' : isRejected ? '#ef4444' : '#f59e0b';
   const badgeBg = isApproved ? '#ecfdf5' : isRejected ? '#fef2f2' : '#fffbeb';
   const badgeBorder = isApproved ? '#a7f3d0' : isRejected ? '#fecaca' : '#fde68a';
 
-  const subject = `Your Loan Application Decision — ${businessName}`;
+  const subject = `Your Loan Application Decision (${decisionLabel}) — ${businessName}`;
+  const cleanCustomNotes = typeof customNotes === 'string' ? customNotes.trim() : '';
 
   let actionMessage = '';
   if (isApproved) {
+    const approvalNote =
+      cleanCustomNotes ||
+      application.underwriter_summary?.reviewer_notes ||
+      application.routing_reason ||
+      '';
     actionMessage = `
       <div style="background: #f0fdf4; border-left: 4px solid #10b981; padding: 16px; margin: 20px 0; border-radius: 4px;">
         <h3 style="color: #065f46; margin: 0 0 8px 0; font-size: 16px;">Next Steps for Disbursement</h3>
+        ${approvalNote ? `<p style="color: #065f46; margin: 0 0 10px 0; font-size: 14px; line-height: 1.5;"><strong>Decision Rationale:</strong> ${approvalNote}</p>` : ''}
         <p style="color: #166534; margin: 0; font-size: 14px; line-height: 1.5;">
           Our Credit Operations team is preparing your official Sanction Letter and Loan Agreement. A relationship manager will reach out within 24 business hours to finalize electronic signature execution and initiate disbursement to your verified bank account.
         </p>
       </div>
     `;
   } else if (isRejected) {
-    const politeReason = formatPoliteRejectionReason(application, customNotes);
+    const politeReason = formatPoliteRejectionReason(
+      application,
+      cleanCustomNotes || application.underwriter_summary?.reviewer_notes || application.routing_reason || ''
+    );
     actionMessage = `
       <div style="background: #fef2f2; border-left: 4px solid #ef4444; padding: 16px; margin: 20px 0; border-radius: 4px;">
         <h3 style="color: #991b1b; margin: 0 0 8px 0; font-size: 16px;">Reason for Decision</h3>
@@ -224,7 +249,7 @@ export function formatDecisionEmail({ application, decision, customNotes }) {
           ${politeReason}
         </p>
         <p style="color: #991b1b; margin: 10px 0 0 0; font-size: 13px;">
-          You are welcome to re-apply after 90 days once additional operating history or updated financials become available.
+          A detailed Decision Report PDF explaining this assessment is attached to this email. You are welcome to re-apply after 90 days once additional operating history or updated financials become available.
         </p>
       </div>
     `;
@@ -233,7 +258,7 @@ export function formatDecisionEmail({ application, decision, customNotes }) {
       <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 16px; margin: 20px 0; border-radius: 4px;">
         <h3 style="color: #92400e; margin: 0 0 8px 0; font-size: 16px;">Underwriter Inspection</h3>
         <p style="color: #b45309; margin: 0; font-size: 14px; line-height: 1.5;">
-          Your application has been routed to our credit underwriting desk for routine verification. We will notify you as soon as the manual assessment concludes.
+          ${cleanCustomNotes || application.routing_reason || 'Your application has been routed to our credit underwriting desk for routine verification. We will notify you as soon as the manual assessment concludes.'}
         </p>
       </div>
     `;
@@ -316,9 +341,11 @@ Applicant: ${businessName}
 Application ID: ${appId}
 Decision Verdict: ${decisionLabel}
 
-${isApproved ? 'Your credit application has been approved. A relationship manager will contact you within 24 business hours for electronic agreement signing and disbursement.' : ''}
-${isRejected ? formatPoliteRejectionReason(application, customNotes) : ''}
+${isApproved ? `Your credit application has been approved.${cleanCustomNotes ? `\nReason: ${cleanCustomNotes}` : ''} A relationship manager will contact you within 24 business hours for electronic agreement signing and disbursement.` : ''}
+${isRejected ? formatPoliteRejectionReason(application, cleanCustomNotes || application.underwriter_summary?.reviewer_notes || application.routing_reason || '') : ''}
+${!isApproved && !isRejected ? (cleanCustomNotes || application.routing_reason || 'Your application is under manual review.') : ''}
 
+An official Decision Report PDF is attached to this email.
 Track real-time status online at: ${statusUrl}
 ==========================================
   `.trim();
@@ -349,7 +376,8 @@ export function generateDecisionPdfBuffer({ application, decision, customNotes =
       else if (normDecision.includes('reject') || normDecision.includes('decline')) statusLabel = 'REJECTED';
 
       const reason =
-        customNotes ||
+        (typeof customNotes === 'string' && customNotes.trim()) ||
+        application?.underwriter_summary?.reviewer_notes ||
         application?.routing_reason ||
         application?.decision_reason ||
         (statusLabel === 'APPROVED'
@@ -380,8 +408,58 @@ export function generateDecisionPdfBuffer({ application, decision, customNotes =
 }
 
 export async function sendDecisionNotification({ application, decision, customNotes = '' }) {
-  const { subject, html, text, recipientEmail } = formatDecisionEmail({ application, decision, customNotes });
-  const appId = application.id || 'N/A';
+  const enrichedApp = { ...(application || {}) };
+  const existingEmail =
+    enrichedApp.merchant_data?.applicant_email ||
+    enrichedApp.merchant_data?.email ||
+    enrichedApp.applicant_email;
+
+  if (!existingEmail && enrichedApp.user_id) {
+    try {
+      const userRecord = await User.findById(enrichedApp.user_id);
+      if (userRecord?.email) {
+        enrichedApp.applicant_email = userRecord.email;
+        enrichedApp.merchant_data = {
+          ...(enrichedApp.merchant_data || {}),
+          applicant_email: userRecord.email,
+          email: enrichedApp.merchant_data?.email || userRecord.email
+        };
+      }
+    } catch (lookupErr) {
+      logger.warn(`[NotificationService] Failed user email lookup for user_id=${enrichedApp.user_id}:`, lookupErr.message);
+    }
+  }
+
+  const { subject, html, text, recipientEmail, businessName } = formatDecisionEmail({
+    application: enrichedApp,
+    decision,
+    customNotes
+  });
+  const appId = enrichedApp.id || 'N/A';
+  const notifDecision = String(decision || enrichedApp.reviewer_decision || enrichedApp.decision || 'reviewed');
+
+  if (!recipientEmail || recipientEmail === 'merchant@example.com') {
+    const missingMsg = `Cannot dispatch decision email for App ${appId}: no merchant email address associated with application.`;
+    logger.warn(`[NotificationService] ${missingMsg}`);
+    return { success: false, error: missingMsg, notification: null };
+  }
+
+  let attachments = [];
+  try {
+    const pdfBuffer = await generateDecisionPdfBuffer({
+      application: enrichedApp,
+      decision: notifDecision,
+      customNotes
+    });
+    if (pdfBuffer && pdfBuffer.length > 0) {
+      attachments.push({
+        filename: `Verdika-Decision-${appId}.pdf`,
+        content: pdfBuffer
+      });
+    }
+  } catch (pdfErr) {
+    logger.warn(`[NotificationService] Decision PDF generation skipped for ${appId}:`, pdfErr.message);
+  }
 
   try {
     const emailResult = await sendEmail({
@@ -389,23 +467,26 @@ export async function sendDecisionNotification({ application, decision, customNo
       subject,
       html,
       text,
-      fromName: 'Verdika Risk Engine'
+      fromName: 'Verdika Risk Engine',
+      attachments
     });
 
     const notifRecord = await Notification.create({
-      application_id: application.id,
+      application_id: enrichedApp.id,
       recipient_email: recipientEmail,
+      recipient_name: businessName || null,
       subject,
-      content_text: text,
+      decision: notifDecision,
       content_html: html,
       status: 'sent'
     });
 
-    logger.info(`[NotificationService] Sent decision notification to ${recipientEmail} for App: ${appId} [Decision: ${decision}, Provider: ${emailResult.provider}]`);
+    logger.info(`[NotificationService] Sent decision notification to ${recipientEmail} for App: ${appId} [Decision: ${notifDecision}, Provider: ${emailResult.provider}, PDF Attached: ${attachments.length > 0}]`);
 
     return {
       success: true,
       sentVia: emailResult.provider,
+      recipientEmail,
       notification: notifRecord
     };
   } catch (err) {
@@ -414,11 +495,13 @@ export async function sendDecisionNotification({ application, decision, customNo
     let notifRecord = null;
     try {
       notifRecord = await Notification.create({
-        application_id: application.id,
+        application_id: enrichedApp.id,
         recipient_email: recipientEmail,
+        recipient_name: businessName || null,
         subject,
-        content_text: text,
+        decision: notifDecision,
         content_html: html,
+        status: 'failed',
         error: err.message
       });
     } catch (dbErr) {

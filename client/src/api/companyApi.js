@@ -109,6 +109,7 @@ export async function submitPublicApplication(slug, payload) {
     const res = await fetch(`${API_BASE_URL}/underwriting/apply-public/${encodeURIComponent(slug)}`, {
       method: 'POST',
       headers,
+      credentials: 'include',
       body
     });
 

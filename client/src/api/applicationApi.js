@@ -93,7 +93,7 @@ export const submitApplication = async (data) => {
 
 export const submitApplyApplication = async (payload) => {
   const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
-  const headers = isFormData ? {} : { 'Content-Type': 'application/json' };
+  const headers = getAuthHeaders(isFormData ? {} : { 'Content-Type': 'application/json' });
   const body = isFormData ? payload : JSON.stringify(payload);
 
   const res = await fetch(`${API_BASE_URL}/underwriting/apply`, {

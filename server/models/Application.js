@@ -166,13 +166,59 @@ export class Application {
     return rows.map((r) => Application.fromRow(r));
   }
 
-  static async updateStatus(id, status, reviewer_id = null, reviewer_decision = null) {
+  static async updateStatus(id, status, reviewer_id = null, reviewer_decision = null, notes = null, reviewer_name = null) {
     const now = new Date().toISOString();
+    const existing = await Application.findById(id);
+    if (!existing) return null;
+
+    const cleanNotes = typeof notes === 'string' ? notes.trim() : '';
+    const normVerdict = String(reviewer_decision || '').toLowerCase();
+    const isApproved = normVerdict.includes('approve');
+    const isRejected = normVerdict.includes('reject') || normVerdict.includes('decline');
+
+    const defaultMessage = isApproved
+      ? 'Your credit application has been approved following underwriter review.'
+      : isRejected
+      ? (existing.routing_reason
+          ? `Declined following underwriter review: ${existing.routing_reason}`
+          : 'Your credit application was declined following underwriter risk and eligibility review.')
+      : (existing.applicant_message || 'Application evaluation updated.');
+
+    const finalMessage = cleanNotes || defaultMessage;
+    const finalRoutingReason = cleanNotes || existing.routing_reason || defaultMessage;
+
+    const baseSummary =
+      existing.underwriter_summary && typeof existing.underwriter_summary === 'object'
+        ? existing.underwriter_summary
+        : {};
+    const updatedSummary = {
+      ...baseSummary,
+      reviewer_notes: cleanNotes || baseSummary.reviewer_notes || '',
+      final_decision_reason: finalMessage,
+      reviewer_name: reviewer_name || baseSummary.reviewer_name || null,
+      reviewed_at: now
+    };
+
     await db.run(
-      `UPDATE applications SET status = ?, reviewer_id = ?, reviewer_decision = ?, updated_at = ? WHERE id = ?`,
-      [status, reviewer_id, reviewer_decision, now, id]
+      `UPDATE applications
+       SET status = ?, reviewer_id = ?, reviewer_decision = ?, routing_reason = ?, applicant_message = ?, underwriter_summary = ?, updated_at = ?
+       WHERE id = ?`,
+      [
+        status,
+        reviewer_id,
+        reviewer_decision,
+        finalRoutingReason,
+        finalMessage,
+        JSON.stringify(updatedSummary),
+        now,
+        id
+      ]
     );
-    return Application.findById(id);
+    const updated = await Application.findById(id);
+    if (updated && reviewer_name) {
+      updated.reviewer_name = reviewer_name;
+    }
+    return updated;
   }
 
   static async updateEvaluation(id, evaluation) {

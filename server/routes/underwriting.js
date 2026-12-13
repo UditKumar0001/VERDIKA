@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import jwt from 'jsonwebtoken';
+import { config } from '../config/env.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { Application } from '../models/Application.js';
 import { AuditLog } from '../models/AuditLog.js';
@@ -15,6 +17,53 @@ import { documentUploadFields } from '../middleware/uploadMiddleware.js';
 import { processUploadedDocument } from '../services/documentProcessorService.js';
 
 const router = Router();
+
+/**
+ * Optionally resolves an authenticated merchant/user from Authorization header or auth cookie
+ * without rejecting unauthenticated public requests.
+ */
+async function resolveOptionalUser(req) {
+  let token = null;
+  const authHeader = req.headers.authorization || req.headers.Authorization;
+  if (authHeader && typeof authHeader === 'string') {
+    const parts = authHeader.split(' ');
+    token = (parts.length === 2 && /^Bearer$/i.test(parts[0])) ? parts[1].trim() : authHeader.trim();
+  }
+  if (!token && req.cookies?.token) {
+    token = req.cookies.token;
+  }
+  if (!token) return null;
+
+  try {
+    const decoded = jwt.verify(token, config.jwtSecret);
+    if (!decoded?.id) return null;
+    const dbUser = await User.findById(decoded.id).catch(() => null);
+    return dbUser || decoded;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves the merchant's email on an application payload/record and persists it inside merchant_data.
+ */
+async function attachApplicantContact(merchantPayload, userObj) {
+  if (!merchantPayload || typeof merchantPayload !== 'object') return null;
+  let resolvedEmail = merchantPayload.applicant_email || merchantPayload.email || userObj?.email || null;
+  if (!resolvedEmail && userObj?.id) {
+    const dbUser = await User.findById(userObj.id).catch(() => null);
+    resolvedEmail = dbUser?.email || null;
+  }
+  if (resolvedEmail) {
+    const cleanEmail = String(resolvedEmail).trim();
+    merchantPayload.applicant_email = cleanEmail;
+    merchantPayload.email = merchantPayload.email || cleanEmail;
+  }
+  if (!merchantPayload.applicant_name && userObj?.name) {
+    merchantPayload.applicant_name = userObj.name;
+  }
+  return merchantPayload.applicant_email || null;
+}
 
 /**
  * POST /api/underwriting/validate-bank-account
@@ -315,10 +364,14 @@ router.post('/apply-public/:companySlug', documentUploadFields, async (req, res)
       }
     }
 
-    // Create Application tagged with company.id
+    // Resolve logged-in applicant if Bearer token or cookie is present so dashboard & emails stay linked
+    const applicantUser = await resolveOptionalUser(req);
+    const resolvedEmail = await attachApplicantContact(merchantPayload, applicantUser);
+
+    // Create Application tagged with company.id and optional user_id
     const appData = {
       company_id: company.id,
-      user_id: null,
+      user_id: applicantUser?.id || null,
       merchant_data: merchantPayload,
       status: 'pending_review'
     };
@@ -365,6 +418,18 @@ router.post('/apply-public/:companySlug', documentUploadFields, async (req, res)
       status
     };
     const updatedApp = await Application.updateEvaluation(createdApp.id, evaluation);
+
+    if (status === 'closed' && resolvedEmail) {
+      try {
+        await sendDecisionNotification({
+          application: updatedApp,
+          decision: updatedApp.decision,
+          customNotes: updatedApp.applicant_message || updatedApp.routing_reason || ''
+        });
+      } catch (notifErr) {
+        logger.warn(`[Public Auto-Decision Notification Warning] ${updatedApp.id}:`, notifErr.message);
+      }
+    }
 
     logger.info(`[Public Application Ingested] ID: ${updatedApp.id} for Company: ${company.name} (${company.slug}) [Data Source: ${pipelineResult.data_source}]`);
 
@@ -416,6 +481,8 @@ router.post('/apply', requireAuth, documentUploadFields, async (req, res) => {
       if (comp) targetCompanyId = comp.id;
     }
 
+    const resolvedEmail = await attachApplicantContact(merchantPayload, req.user);
+
     const appData = {
       company_id: targetCompanyId,
       user_id: req.user.id,
@@ -464,6 +531,18 @@ router.post('/apply', requireAuth, documentUploadFields, async (req, res) => {
     };
     const updatedApp = await Application.updateEvaluation(createdApp.id, evaluation);
 
+    if (status === 'closed' && resolvedEmail) {
+      try {
+        await sendDecisionNotification({
+          application: updatedApp,
+          decision: updatedApp.decision,
+          customNotes: updatedApp.applicant_message || updatedApp.routing_reason || ''
+        });
+      } catch (notifErr) {
+        logger.warn(`[Auto-Decision Notification Warning] ${updatedApp.id}:`, notifErr.message);
+      }
+    }
+
     return res.status(201).json({
       applicationId: updatedApp.id,
       decision: updatedApp.decision,
@@ -487,29 +566,51 @@ router.get('/my-applications', requireAuth, async (req, res) => {
     const { status } = req.query;
 
     let rawApps = await Application.findAll({ user_id: userId, status });
-    if (req.user?.email) {
+    const currentUser = await User.findById(userId).catch(() => null);
+    const effectiveUserEmail = (req.user?.email || currentUser?.email || '').trim().toLowerCase();
+
+    if (effectiveUserEmail) {
       const allApps = await Application.findAll({ status });
-      const userEmail = req.user.email.trim().toLowerCase();
       const seen = new Set(rawApps.map(a => a.id));
       for (const app of allApps) {
         if (seen.has(app.id)) continue;
-        const appEmail = String(app.applicant_email || app.merchant_data?.email || '').trim().toLowerCase();
-        if (appEmail && appEmail === userEmail) {
+        const appEmail = String(
+          app.applicant_email || app.merchant_data?.applicant_email || app.merchant_data?.email || ''
+        ).trim().toLowerCase();
+        if (appEmail && appEmail === effectiveUserEmail) {
           rawApps.push(app);
           seen.add(app.id);
         }
       }
     }
 
+    rawApps.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
     const applications = rawApps.map(app => {
       const merchantData = app.merchant_data || {};
       const business_name = merchantData.business_name || merchantData.businessName || null;
+      const effectiveDecision = app.reviewer_decision || app.decision;
+      const reviewerNotes = app.underwriter_summary?.reviewer_notes || null;
+      const decisionReason =
+        reviewerNotes ||
+        app.underwriter_summary?.final_decision_reason ||
+        app.applicant_message ||
+        app.routing_reason ||
+        null;
+
       return {
         id: app.id,
+        company_id: app.company_id,
         business_name,
-        decision: app.decision,
+        decision: effectiveDecision,
+        ai_decision: app.decision,
+        reviewer_decision: app.reviewer_decision,
         status: app.status,
         applicant_message: app.applicant_message,
+        routing_reason: app.routing_reason,
+        decision_reason: decisionReason,
+        reviewer_notes: reviewerNotes,
+        updated_at: app.updated_at,
         created_at: app.created_at
       };
     });
@@ -559,10 +660,17 @@ router.post('/applications/:id/review', requireAuth, async (req, res) => {
       });
     }
 
-    // 1. Update Application status to 'closed', setting reviewer_id and reviewer_decision
-    const updatedApp = await Application.updateStatus(id, 'closed', req.user.id, normalizedDecision);
-
     const reviewerName = req.user.name || req.user.email || 'Underwriter';
+
+    // 1. Update Application status to 'closed', setting reviewer_id, reviewer_decision, and merchant-visible rationale
+    const updatedApp = await Application.updateStatus(
+      id,
+      'closed',
+      req.user.id,
+      normalizedDecision,
+      notes || '',
+      reviewerName
+    );
 
     // 2. Append AuditLog entry with clear action and actor
     const summary = `Decision rendered: ${normalizedDecision.toUpperCase()}. Status updated from ${application.status} to closed.${notes ? ` Reviewer Notes: "${notes}"` : ''}`;
@@ -577,7 +685,7 @@ router.post('/applications/:id/review', requireAuth, async (req, res) => {
       summary
     });
 
-    // 3. Trigger automatic merchant notification email & audit record
+    // 3. Trigger automatic merchant notification email (with PDF decision report) & audit record
     let notificationResult = null;
     try {
       notificationResult = await sendDecisionNotification({

@@ -673,7 +673,7 @@ function MerchantDashboard({ user }) {
   }, [statusFilter]);
 
   const getStatusBadge = (app) => {
-    const dec = app.decision ? app.decision.toLowerCase() : '';
+    const dec = (app.reviewer_decision || app.decision || '').toLowerCase();
     const st = app.status ? app.status.toLowerCase() : '';
 
     if (dec === 'auto_approve' || dec === 'approved') {
@@ -705,12 +705,13 @@ function MerchantDashboard({ user }) {
   };
 
   const getDecisionText = (app) => {
-    const dec = app.decision ? app.decision.toLowerCase() : '';
+    const dec = (app.reviewer_decision || app.decision || '').toLowerCase();
     if (dec === 'auto_approve') return 'Auto Approved';
     if (dec === 'auto_reject') return 'Auto Declined';
-    if (dec === 'route_to_human' || app.status === 'pending_review') return 'Under Review';
     if (dec === 'approved') return 'Approved';
     if (dec === 'rejected') return 'Declined';
+    if (dec === 'route_to_human' || app.status === 'pending_review') return 'Under Review';
+    if (app.status === 'closed') return 'Closed';
     return 'Under Review';
   };
 
@@ -798,6 +799,15 @@ function MerchantDashboard({ user }) {
             >
               Closed
             </button>
+            <button
+              type="button"
+              className="filter-btn"
+              onClick={loadApplications}
+              disabled={loading}
+              title="Refresh application statuses"
+            >
+              {loading ? 'Refreshing...' : '↻ Refresh'}
+            </button>
           </div>
         </div>
 
@@ -827,26 +837,34 @@ function MerchantDashboard({ user }) {
                   <th>Submitted Date</th>
                   <th>Decision</th>
                   <th>Status</th>
-                  <th>Applicant Note</th>
+                  <th>Decision Reason &amp; Notes</th>
                 </tr>
               </thead>
               <tbody>
-                {applications.map((app) => (
-                  <tr key={app.id}>
-                    <td>
-                      <span className="app-id">{app.id}</span>
-                    </td>
-                    <td className="font-semibold">{app.business_name || 'N/A'}</td>
-                    <td className="text-muted">{formatDate(app.created_at)}</td>
-                    <td>
-                      <span className="decision-label">{getDecisionText(app)}</span>
-                    </td>
-                    <td>{getStatusBadge(app)}</td>
-                    <td className="text-truncate">
-                      {app.applicant_message ? app.applicant_message : 'Evaluation completed.'}
-                    </td>
-                  </tr>
-                ))}
+                {applications.map((app) => {
+                  const reasonText =
+                    app.decision_reason ||
+                    app.reviewer_notes ||
+                    app.applicant_message ||
+                    app.routing_reason ||
+                    'Evaluation completed.';
+                  return (
+                    <tr key={app.id}>
+                      <td>
+                        <span className="app-id">{app.id}</span>
+                      </td>
+                      <td className="font-semibold">{app.business_name || 'N/A'}</td>
+                      <td className="text-muted">{formatDate(app.created_at)}</td>
+                      <td>
+                        <span className="decision-label">{getDecisionText(app)}</span>
+                      </td>
+                      <td>{getStatusBadge(app)}</td>
+                      <td style={{ whiteSpace: 'normal', minWidth: '240px', maxWidth: '380px', lineHeight: '1.45' }}>
+                        {reasonText}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
