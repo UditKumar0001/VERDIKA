@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { logger } from '../utils/logger.js';
+import { checkPromptGuardrails, enforceOutputGuardrails } from '../utils/guardrails.js';
 
 /**
  * Smart contextual fallback when Gemini API key is unconfigured, rate-limited, or unavailable.
@@ -55,10 +56,14 @@ function getContextualFallbackResponse(userMessage, context = null) {
  * @returns {Promise<string>} AI assistant response text
  */
 export async function getChatbotResponse(userMessage, conversationHistory = [], context = null) {
-  const cleanMessage = String(userMessage || '').trim();
-  if (!cleanMessage) {
+  const guard = checkPromptGuardrails(userMessage);
+  if (!guard.allowed) {
+    if (guard.reason === 'POLICY_VIOLATION') {
+      return "I can only assist with Verdika underwriting, credit scoring, bank verification, and application questions.";
+    }
     return "How can I help you with your loan application or underwriting evaluation?";
   }
+  const cleanMessage = guard.sanitized;
 
   const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
 
@@ -131,7 +136,7 @@ export async function getChatbotResponse(userMessage, conversationHistory = [], 
         const responseText = result.response?.text ? result.response.text() : '';
 
         if (responseText && responseText.trim().length > 0) {
-          return responseText.trim();
+          return enforceOutputGuardrails(responseText.trim());
         }
       } catch (err) {
         lastError = err;
