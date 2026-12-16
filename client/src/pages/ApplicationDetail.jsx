@@ -635,7 +635,7 @@ export default function ApplicationDetail() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: '1rem' }}>
                     {/* PAN Card OCR Card */}
                     {panDoc.status !== 'Missing' && (
                       <div style={{

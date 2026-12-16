@@ -14,6 +14,11 @@ export default function Navbar() {
   const location = useLocation();
 
   const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -157,8 +162,76 @@ export default function Navbar() {
               <Link to="/signup" className="signup-btn">Get Started</Link>
             </div>
           )}
+
+          {/* Mobile Hamburger Menu Button */}
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+          >
+            {mobileMenuOpen ? '✕' : '☰'}
+          </button>
         </div>
       </div>
+
+      {/* Responsive Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="mobile-nav-drawer">
+          <div className="mobile-nav-links">
+            <Link to="/" className={`mobile-nav-link ${isHomeActive ? 'active' : ''}`}>
+              Home
+            </Link>
+            <Link to="/apply" className={`mobile-nav-link ${isApplyActive ? 'active' : ''}`}>
+              Find a Lender
+            </Link>
+            {(!isAuthenticated || user?.role !== 'super_admin') && (
+              <Link to="/student-funding" className={`mobile-nav-link ${isStudentFundingActive ? 'active' : ''}`}>
+                🎓 Student Ideas
+              </Link>
+            )}
+            {isAuthenticated && user?.role === 'super_admin' && (
+              <Link to="/super-admin/dashboard" className={`mobile-nav-link ${isSuperAdminActive ? 'active' : ''}`}>
+                Platform Console
+              </Link>
+            )}
+            {isAuthenticated && user?.role !== 'super_admin' && (
+              <>
+                <Link to="/dashboard" className={`mobile-nav-link ${isQueueActive ? 'active' : ''}`}>
+                  Queue / Dashboard
+                </Link>
+                <Link to="/dashboard?tab=analytics" className={`mobile-nav-link ${isAnalyticsActive ? 'active' : ''}`}>
+                  Analytics
+                </Link>
+              </>
+            )}
+          </div>
+
+          <div className="mobile-nav-footer">
+            {isAuthenticated ? (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', width: '100%' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{user?.name || user?.email}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--accent-cyan)' }}>{formatRole(user?.role)}</div>
+                </div>
+                <button type="button" onClick={handleLogout} className="logout-btn">
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: '0.65rem', width: '100%' }}>
+                <Link to="/login" className="btn-secondary" style={{ flex: 1, textAlign: 'center', padding: '0.6rem', borderRadius: '10px', textDecoration: 'none' }}>
+                  Sign In
+                </Link>
+                <Link to="/signup" className="new-app-btn" style={{ flex: 1, justifyContent: 'center', padding: '0.6rem', borderRadius: '10px' }}>
+                  Get Started
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </nav>
   );
 }

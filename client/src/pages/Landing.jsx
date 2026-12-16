@@ -118,11 +118,11 @@ export default function Landing() {
           backgroundColor: '#d1d5db',
           borderRadius: '0 0 110px 110px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
           gap: '2.5rem',
           alignItems: 'center',
           textAlign: 'left',
-          padding: '1rem max(2rem, calc(50% - 620px)) 3.5rem',
+          padding: '1rem max(1rem, calc(50% - 620px)) 3.5rem',
           width: '100%',
           maxWidth: '100%',
           minHeight: 'calc(100vh - 5.5rem)',
@@ -211,7 +211,7 @@ export default function Landing() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="responsive-hero-subgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div style={{ padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border-card)', background: '#ffffff' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>Decision</div>
               <div style={{ padding: '0.35rem 0.6rem', borderRadius: '6px', background: '#4f46e5', color: '#fff', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.3rem' }}>
@@ -379,12 +379,13 @@ export default function Landing() {
 
       {/* Interactive Verdi AI Section (DecisionRules-inspired, full-bleed with shine) */}
       <div
+        className="landing-verdi-band"
         style={{
           width: '100%',
           marginBottom: '2.5rem',
           background: 'radial-gradient(circle at 22% 62%, rgba(139, 92, 246, 0.42), transparent 46%), radial-gradient(circle at 78% 68%, rgba(45, 212, 191, 0.34), transparent 46%), #161224',
           borderRadius: '0 0 32px 32px',
-          padding: '7.5rem max(2rem, calc(50% - 620px))',
+          padding: '7.5rem max(1rem, calc(50% - 620px))',
           minHeight: '520px',
           textAlign: 'center',
           color: '#f8fafc',
@@ -544,7 +545,7 @@ export default function Landing() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '1.5rem' }}>
+        <div className="responsive-2col" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '1.5rem' }}>
           {[
             {
               title: 'Modular underwriting, zero shelfware',
@@ -664,8 +665,9 @@ export default function Landing() {
       </div>
 
       {/* Testimonial Banner (Crisp Native HTML/CSS) */}
-      <div style={{ width: '100%', padding: '0 max(2rem, calc(50% - 620px))', marginBottom: '2.5rem' }}>
+      <div style={{ width: '100%', padding: '0 max(1rem, calc(50% - 620px))', marginBottom: '2.5rem' }}>
         <div
+          className="landing-arch-grid"
           style={{
             backgroundColor: '#e9eef5',
             borderRadius: '16px',
@@ -710,11 +712,11 @@ export default function Landing() {
       </div>
 
       {/* Build-First Platform Section (right beneath testimonial) */}
-      <div style={{ width: '100%', padding: '1rem max(2rem, calc(50% - 620px)) 3rem' }}>
+      <div style={{ width: '100%', padding: '1rem max(1rem, calc(50% - 620px)) 3rem' }}>
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
             gap: '3rem',
             alignItems: 'center',
             textAlign: 'left'
@@ -941,7 +943,7 @@ export default function Landing() {
               ];
               const active = agents[activeAgentIdx] || agents[0];
               return (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '3rem', alignItems: 'center' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: '3rem', alignItems: 'center' }}>
                   <div>
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', letterSpacing: '0.08em', color: '#94a3b8', marginBottom: '0.75rem', textTransform: 'uppercase' }}>
                       SPECIALIZED 5-AGENT ARCHITECTURE
@@ -1222,7 +1224,7 @@ export default function Landing() {
       </div>
 
       {/* FAQ Accordion Section (DecisionRules-inspired) */}
-      <div id="faq" style={{ width: '100%', padding: '3rem max(2rem, calc(50% - 620px))', textAlign: 'left' }}>
+      <div id="faq" style={{ width: '100%', padding: '3rem max(1rem, calc(50% - 620px))', textAlign: 'left' }}>
         <div style={{ marginBottom: '2.5rem' }}>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', letterSpacing: '0.08em', color: 'var(--text-muted)', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
             NEED HELP?
@@ -1235,7 +1237,7 @@ export default function Landing() {
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 240px) 1fr', gap: '2rem', alignItems: 'start' }}>
+        <div className="landing-faq-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(160px, 240px) 1fr', gap: '2rem', alignItems: 'start' }}>
           <div style={{ fontSize: '1.15rem', fontWeight: 700, fontFamily: 'var(--font-heading)', color: 'var(--text-main)', paddingTop: '0.75rem' }}>
             General
           </div>
