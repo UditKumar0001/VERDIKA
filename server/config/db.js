@@ -209,6 +209,55 @@ export const initSchema = async (targetPool = null) => {
       expires_at BIGINT NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS student_idea_applications (
+      id TEXT PRIMARY KEY,
+      company_id TEXT NOT NULL,
+      student_user_id TEXT NOT NULL,
+      student_name TEXT,
+      student_email TEXT,
+      college_name TEXT,
+      student_id_number TEXT,
+      idea_title TEXT NOT NULL,
+      idea_category TEXT,
+      problem_statement TEXT,
+      solution_description TEXT,
+      uniqueness_claim TEXT,
+      revenue_model TEXT,
+      market_stage TEXT DEFAULT 'mvp_live',
+      live_url TEXT,
+      monthly_users INTEGER DEFAULT 0,
+      monthly_revenue REAL DEFAULT 0,
+      requested_amount REAL DEFAULT 0,
+      tenure_months INTEGER DEFAULT 24,
+      use_of_funds TEXT,
+      pitch_video_path TEXT,
+      pitch_video_name TEXT,
+      pitch_video_mime TEXT,
+      pitch_video_size INTEGER DEFAULT 0,
+      pitch_video_url TEXT,
+      pitch_deck_path TEXT,
+      pitch_deck_name TEXT,
+      pitch_deck_text TEXT,
+      student_id_doc_path TEXT,
+      traction_proof_path TEXT,
+      live_market_result TEXT,
+      uniqueness_result TEXT,
+      revenue_result TEXT,
+      video_eval_result TEXT,
+      adversarial_result TEXT,
+      agent_trace TEXT,
+      overall_ai_score REAL DEFAULT 0,
+      ai_decision TEXT,
+      ai_summary TEXT,
+      status TEXT NOT NULL DEFAULT 'ai_review',
+      nbfc_reviewer_id TEXT,
+      nbfc_reviewer_name TEXT,
+      nbfc_decision TEXT,
+      nbfc_notes TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
   `;
 
   if (targetPool) {
@@ -374,6 +423,18 @@ export const seedDefaultData = async () => {
         [merchantId, 'Apex Merchant (Demo)', 'merchant@verdika.internal', passwordHash, 'merchant']
       );
       logger.info('[DB Seed] Seeded default merchant account (merchant@verdika.internal)');
+    }
+
+    // 5. Seed Demo Student Innovator User
+    const existingStudent = await db.get('SELECT id FROM users WHERE email = ?', ['student@verdika.internal']);
+    if (!existingStudent) {
+      const passwordHash = await bcrypt.hash('Student123!', 10);
+      const studentId = crypto.randomUUID();
+      await db.run(
+        `INSERT INTO users (id, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)`,
+        [studentId, 'Aarav Student (Demo)', 'student@verdika.internal', passwordHash, 'student']
+      );
+      logger.info('[DB Seed] Seeded default student account (student@verdika.internal)');
     }
   } catch (err) {
     logger.error('[DB Seed] Error during data seeding:', err);

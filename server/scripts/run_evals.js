@@ -4,6 +4,10 @@ import { calculateFuzzyNameMatch } from '../services/razorpayBankValidationServi
 import { sha256Hash } from '../services/documentHashLedgerService.js';
 import { TTLCache } from '../utils/cache.js';
 import { CircuitBreaker } from '../utils/circuitBreaker.js';
+import { isSafePublicUrl } from '../utils/validators.js';
+import { canAccessStudentIdea } from '../models/StudentIdea.js';
+import { generatePresignedObjectUrl } from '../services/videoStorageService.js';
+import { config } from '../config/env.js';
 
 const results = [];
 function runEval(name, fn) {
@@ -87,6 +91,50 @@ await runAsyncEval('CircuitBreaker opens after threshold failures', async () => 
     await cb.execute(async () => { throw new Error('downstream down'); }, () => 'fallback');
   }
   assert.strictEqual(cb.status().state, 'OPEN');
+});
+
+// 7. Student Idea Confidentiality & URL SSRF Evals
+runEval('Student idea access strictly restricted to owner student and chosen NBFC', () => {
+  const idea = { id: 'IDEA-1', student_user_id: 'stu-1', company_id: 'nbfc-A' };
+  assert.strictEqual(canAccessStudentIdea({ id: 'stu-1', role: 'student' }, idea), true);
+  assert.strictEqual(canAccessStudentIdea({ id: 'uw-1', role: 'underwriter', company_id: 'nbfc-A' }, idea), true);
+  assert.strictEqual(canAccessStudentIdea({ id: 'sa-1', role: 'super_admin' }, idea), false);
+  assert.strictEqual(canAccessStudentIdea({ id: 'stu-2', role: 'student' }, idea), false);
+  assert.strictEqual(canAccessStudentIdea({ id: 'uw-2', role: 'underwriter', company_id: 'nbfc-B' }, idea), false);
+});
+
+runEval('Live URL verifier blocks private/loopback SSRF addresses', () => {
+  assert.strictEqual(isSafePublicUrl('http://127.0.0.1:5000').valid, false);
+  assert.strictEqual(isSafePublicUrl('http://169.254.169.254/latest').valid, false);
+  assert.strictEqual(isSafePublicUrl('https://example.org').valid, true);
+});
+
+runEval('S3/R2 SigV4 presigner signs private object URLs without leaking secrets', () => {
+  const prevBucket = config.s3Bucket;
+  const prevKey = config.s3AccessKeyId;
+  const prevSecret = config.s3SecretAccessKey;
+  const prevEp = config.s3Endpoint;
+  config.s3Bucket = 'verdika-private-test';
+  config.s3AccessKeyId = 'AKIA_TEST_KEY';
+  config.s3SecretAccessKey = 'super_secret_test_value';
+  config.s3Endpoint = 'https://example-account.r2.cloudflarestorage.com';
+  try {
+    const url = generatePresignedObjectUrl({
+      method: 'PUT',
+      objectKey: 'private-ideas/stu-1/pitch.mp4',
+      expiresSeconds: 120,
+      contentType: 'video/mp4'
+    });
+    assert.ok(url.startsWith('https://example-account.r2.cloudflarestorage.com/verdika-private-test/private-ideas/stu-1/pitch.mp4'));
+    assert.ok(url.includes('X-Amz-Algorithm=AWS4-HMAC-SHA256'));
+    assert.ok(url.includes('X-Amz-Signature='));
+    assert.ok(!url.includes('super_secret_test_value'));
+  } finally {
+    config.s3Bucket = prevBucket;
+    config.s3AccessKeyId = prevKey;
+    config.s3SecretAccessKey = prevSecret;
+    config.s3Endpoint = prevEp;
+  }
 });
 
 const failed = results.filter((r) => !r.passed);

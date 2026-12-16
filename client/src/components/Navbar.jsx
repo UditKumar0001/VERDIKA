@@ -36,6 +36,7 @@ export default function Navbar() {
   // Route matching for active link indicators
   const isHomeActive = location.pathname === '/';
   const isApplyActive = location.pathname === '/apply';
+  const isStudentFundingActive = location.pathname.startsWith('/student-funding') || location.pathname.startsWith('/student-ideas');
   const isSuperAdminActive = location.pathname.startsWith('/super-admin');
   const isAnalyticsActive = location.pathname === '/dashboard' && location.search.includes('tab=analytics');
   const isQueueActive = location.pathname === '/dashboard' && !location.search.includes('tab=analytics');
@@ -53,6 +54,7 @@ export default function Navbar() {
     if (role === 'super_admin') return 'Super Admin';
     if (role === 'admin') return 'Admin';
     if (role === 'underwriter') return 'Underwriter';
+    if (role === 'student') return 'Student Innovator';
     if (role === 'merchant') return 'Merchant';
     return role || 'User';
   };
@@ -86,6 +88,16 @@ export default function Navbar() {
             <span>Find a Lender</span>
             {isApplyActive && <span className="nav-active-dot"></span>}
           </Link>
+
+          {(!isAuthenticated || user?.role !== 'super_admin') && (
+            <Link
+              to="/student-funding"
+              className={`nav-link ${isStudentFundingActive ? 'active' : ''}`}
+            >
+              <span>Student Ideas</span>
+              {isStudentFundingActive && <span className="nav-active-dot"></span>}
+            </Link>
+          )}
 
           {isAuthenticated && user?.role === 'super_admin' && (
             <Link

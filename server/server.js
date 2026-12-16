@@ -13,6 +13,7 @@ import underwritingRoutes from './routes/underwriting.js';
 import companyRoutes from './routes/companies.js';
 import verdiChatRoutes from './routes/verdiChat.js';
 import adminRoutes from './routes/admin.js';
+import studentIdeaRoutes from './routes/studentIdeas.js';
 
 const app = express();
 
@@ -74,6 +75,7 @@ app.use('/api/companies', companyRoutes);
 app.use('/api/underwriting', underwritingRoutes);
 app.use('/api', verdiChatRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/student-ideas', studentIdeaRoutes);
 
 // Global 404 handler
 app.use((req, res) => {

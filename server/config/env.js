@@ -53,6 +53,14 @@ export const config = {
   brevoFromName: process.env.BREVO_FROM_NAME?.trim() || 'Verdika Security',
   razorpayKeyId: process.env.RAZORPAY_KEY_ID?.trim() || 'rzp_test_TjvZd0tOdLw6hS',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET?.trim() || 'xlnbJYQ0XolmYQyuKabhxBa7',
-  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET?.trim() || 'verdika_rzp_webhook_secret_2026'
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET?.trim() || 'verdika_rzp_webhook_secret_2026',
+  // Scalable Private Video Object Storage (Cloudflare R2 / AWS S3 / Backblaze B2 / MinIO)
+  s3Bucket: process.env.S3_BUCKET?.trim() || '',
+  s3Region: process.env.S3_REGION?.trim() || 'auto',
+  s3Endpoint: process.env.S3_ENDPOINT?.trim() || '',
+  s3AccessKeyId: process.env.S3_ACCESS_KEY_ID?.trim() || '',
+  s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY?.trim() || '',
+  videoMaxMb: parseInt(process.env.VIDEO_MAX_MB, 10) || 45,
+  videoRetentionDays: parseInt(process.env.VIDEO_RETENTION_DAYS, 10) || 30
 };
 

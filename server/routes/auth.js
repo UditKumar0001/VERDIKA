@@ -93,24 +93,26 @@ router.post('/signup', authLimiter, async (req, res) => {
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    // 1. Merchant Account Registration
-    if (role === 'merchant') {
+    // 1. Merchant / Student Innovator Account Registration
+    if (role === 'merchant' || role === 'student') {
+      const assignedRole = role === 'student' ? 'student' : 'merchant';
+      const defaultName = assignedRole === 'student' ? 'Student Innovator' : 'Merchant Applicant';
       const user = await User.create({
-        name: name || 'Merchant Applicant',
+        name: name || defaultName,
         company_id: null,
         email,
         passwordHash,
-        role: 'merchant'
+        role: assignedRole
       });
 
       const token = generateToken(user, null);
       setAuthCookie(res, token);
 
-      logger.info(`[Auth] Merchant registered: ${user.email} (User ID: ${user.id})`);
+      logger.info(`[Auth] ${assignedRole} registered: ${user.email} (User ID: ${user.id})`);
 
       const sanitizedUser = user.sanitize();
       return res.status(201).json({
-        message: 'Merchant account registered successfully',
+        message: `${assignedRole === 'student' ? 'Student' : 'Merchant'} account registered successfully`,
         token,
         user: sanitizedUser,
         company: null

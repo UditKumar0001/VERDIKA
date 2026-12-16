@@ -55,12 +55,12 @@ export default function Signup() {
         name: name.trim(),
         email: email.trim(),
         password,
-        role: accountType === 'merchant' ? 'merchant' : 'admin',
+        role: accountType === 'finance_company' ? 'admin' : accountType === 'student' ? 'student' : 'merchant',
         ...(accountType === 'finance_company' ? { company_name: companyName.trim() } : {})
       };
 
       await signup(payload);
-      navigate('/dashboard');
+      navigate(accountType === 'student' ? '/student-funding' : '/dashboard');
     } catch (err) {
       setError(err.message || 'Registration failed. Please try again.');
     } finally {
@@ -74,15 +74,25 @@ export default function Signup() {
         <div className="auth-header">
           <img src="/logo.png" alt="Verdika Logo" className="auth-logo-img" />
           <div className="auth-badge">
-            {accountType === 'merchant' ? 'Merchant Portal Registration' : 'Finance Company Onboarding'}
+            {accountType === 'student'
+              ? 'Student Venture Funding Registration'
+              : accountType === 'merchant'
+              ? 'Merchant Portal Registration'
+              : 'Finance Company Onboarding'}
           </div>
           <h2>
-            {accountType === 'merchant' ? 'Create Merchant Account' : 'Register Your Company'}
+            {accountType === 'student'
+              ? 'Create Student Account'
+              : accountType === 'merchant'
+              ? 'Create Merchant Account'
+              : 'Register Your Company'}
           </h2>
           <p className="auth-subtitle">
-            {accountType === 'merchant'
+            {accountType === 'student'
+              ? 'Pitch your working startup or creative idea privately to NBFCs with AI market & video verification.'
+              : accountType === 'merchant'
               ? 'Apply for business credit, track underwriting evaluation progress, and manage your loan facilities.'
-              : 'Deploy AI underwriting pipelines, manage risk parameters, and review incoming loan applications.'}
+              : 'Deploy AI underwriting pipelines, manage risk parameters, and review incoming loan & student venture applications.'}
           </p>
         </div>
 
@@ -98,12 +108,30 @@ export default function Signup() {
         }}>
           <button
             type="button"
+            onClick={() => { setAccountType('student'); setError(''); }}
+            style={{
+              flex: 1,
+              padding: '0.55rem 0.5rem',
+              borderRadius: '8px',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              border: 'none',
+              background: accountType === 'student' ? 'linear-gradient(135deg, var(--accent-blue) 0%, var(--accent-indigo) 100%)' : 'transparent',
+              color: accountType === 'student' ? '#ffffff' : 'var(--text-dim)'
+            }}
+          >
+            🎓 Student Innovator
+          </button>
+          <button
+            type="button"
             onClick={() => { setAccountType('merchant'); setError(''); }}
             style={{
               flex: 1,
-              padding: '0.55rem 0.75rem',
+              padding: '0.55rem 0.5rem',
               borderRadius: '8px',
-              fontSize: '0.82rem',
+              fontSize: '0.8rem',
               fontWeight: 700,
               cursor: 'pointer',
               transition: 'all 0.2s ease',
@@ -112,16 +140,16 @@ export default function Signup() {
               color: accountType === 'merchant' ? '#ffffff' : 'var(--text-dim)'
             }}
           >
-            🏪 Merchant / Applicant
+            🏪 Merchant
           </button>
           <button
             type="button"
             onClick={() => { setAccountType('finance_company'); setError(''); }}
             style={{
               flex: 1,
-              padding: '0.55rem 0.75rem',
+              padding: '0.55rem 0.5rem',
               borderRadius: '8px',
-              fontSize: '0.82rem',
+              fontSize: '0.8rem',
               fontWeight: 700,
               cursor: 'pointer',
               transition: 'all 0.2s ease',
@@ -130,7 +158,7 @@ export default function Signup() {
               color: accountType === 'finance_company' ? '#ffffff' : 'var(--text-dim)'
             }}
           >
-            🏦 Finance Company / Lender
+            🏦 NBFC / Lender
           </button>
         </div>
 
@@ -157,12 +185,16 @@ export default function Signup() {
 
           <div className="form-group">
             <label htmlFor="name">
-              {accountType === 'merchant' ? 'Business Owner / Contact Full Name *' : 'Administrator Full Name *'}
+              {accountType === 'student'
+                ? 'Student Founder Full Name *'
+                : accountType === 'merchant'
+                ? 'Business Owner / Contact Full Name *'
+                : 'Administrator Full Name *'}
             </label>
             <input
               id="name"
               type="text"
-              placeholder={accountType === 'merchant' ? 'e.g. Rahul Verma' : 'e.g. Priya Sharma'}
+              placeholder={accountType === 'student' ? 'e.g. Aarav Mehta' : accountType === 'merchant' ? 'e.g. Rahul Verma' : 'e.g. Priya Sharma'}
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -172,12 +204,16 @@ export default function Signup() {
 
           <div className="form-group">
             <label htmlFor="email">
-              {accountType === 'merchant' ? 'Merchant Email Address *' : 'Work Email *'}
+              {accountType === 'student'
+                ? 'Student / Personal Email *'
+                : accountType === 'merchant'
+                ? 'Merchant Email Address *'
+                : 'Work Email *'}
             </label>
             <input
               id="email"
               type="email"
-              placeholder={accountType === 'merchant' ? 'rahul@mybusiness.com' : 'admin@yourcompany.com'}
+              placeholder={accountType === 'student' ? 'aarav@college.edu' : accountType === 'merchant' ? 'rahul@mybusiness.com' : 'admin@yourcompany.com'}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -263,7 +299,9 @@ export default function Signup() {
           >
             {isSubmitting
               ? 'Creating Account...'
-              : accountType === 'merchant'
+              : accountType === 'student'
+                ? 'Create Student Account →'
+                : accountType === 'merchant'
                 ? 'Create Merchant Account →'
                 : 'Register Finance Company →'}
           </button>

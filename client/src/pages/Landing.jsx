@@ -148,6 +148,13 @@ export default function Landing() {
               Get Started Free
             </Link>
             <Link
+              to="/student-funding"
+              className="btn-secondary hero-secondary-btn"
+              style={{ borderRadius: '999px', padding: '0.85rem 1.75rem', fontWeight: 700 }}
+            >
+              🎓 Student Idea Funding
+            </Link>
+            <Link
               to="/login"
               className="btn-secondary hero-secondary-btn"
               style={{ borderRadius: '999px', padding: '0.85rem 1.75rem' }}

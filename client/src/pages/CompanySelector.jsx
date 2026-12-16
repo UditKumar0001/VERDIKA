@@ -212,15 +212,24 @@ export default function CompanySelector() {
                     </div>
 
                     {/* Card Footer with Apply Action */}
-                    <div className="company-card-footer">
+                    <div className="company-card-footer" style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                       <button
                         type="button"
                         className="company-apply-btn"
                         onClick={() => navigate(`/apply/${comp.slug}`)}
                         id={`apply-btn-${comp.slug}`}
                       >
-                        <span>Apply Now</span>
+                        <span>Apply Business Loan</span>
                         <span className="btn-arrow">→</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => navigate(`/student-funding/${comp.slug}`)}
+                        id={`student-apply-btn-${comp.slug}`}
+                        style={{ width: '100%', padding: '0.6rem 1rem', fontSize: '0.84rem', fontWeight: 700, borderRadius: '10px', cursor: 'pointer' }}
+                      >
+                        🎓 Pitch Student Idea to {comp.name}
                       </button>
                     </div>
                   </div>

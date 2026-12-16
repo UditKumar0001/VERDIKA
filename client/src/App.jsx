@@ -21,6 +21,8 @@ import CompanySelector from './pages/CompanySelector';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
 import ApplicationStatus from './pages/ApplicationStatus';
 import AcceptInvite from './pages/AcceptInvite';
+import StudentIdeaApply from './pages/StudentIdeaApply';
+import StudentIdeaDetail from './pages/StudentIdeaDetail';
 import {
   AboutPage,
   PricingPage,
@@ -47,6 +49,8 @@ function App() {
               <Route path="/signup" element={<Signup />} />
               <Route path="/apply" element={<CompanySelector />} />
               <Route path="/apply/:companySlug" element={<PublicApply />} />
+              <Route path="/student-funding" element={<StudentIdeaApply />} />
+              <Route path="/student-funding/:companySlug" element={<StudentIdeaApply />} />
               <Route path="/status/:applicationToken" element={<ApplicationStatus />} />
               <Route path="/invite/:token" element={<AcceptInvite />} />
 
@@ -64,7 +68,7 @@ function App() {
               <Route
                 path="/dashboard"
                 element={
-                  <ProtectedRoute allowedRoles={['admin', 'underwriter', 'merchant']}>
+                  <ProtectedRoute allowedRoles={['admin', 'underwriter', 'merchant', 'student']}>
                     <Dashboard />
                   </ProtectedRoute>
                 }
@@ -74,6 +78,14 @@ function App() {
                 element={
                   <ProtectedRoute allowedRoles={['admin', 'underwriter', 'merchant']}>
                     <ApplicationDetail />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/student-ideas/:id"
+                element={
+                  <ProtectedRoute allowedRoles={['admin', 'underwriter', 'risk_officer', 'merchant', 'student']}>
+                    <StudentIdeaDetail />
                   </ProtectedRoute>
                 }
               />

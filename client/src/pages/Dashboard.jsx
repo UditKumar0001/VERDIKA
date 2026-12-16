@@ -5,6 +5,8 @@ import { fetchMyApplications, fetchApplications } from '../api/applicationApi';
 import TeamManagement from '../components/TeamManagement';
 import CompanyAnalytics from '../components/CompanyAnalytics';
 import CompanySettings from '../components/CompanySettings';
+import StudentDashboard from '../components/StudentDashboard';
+import NbfcStudentIdeasTab from '../components/NbfcStudentIdeasTab';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -40,6 +42,13 @@ class ErrorBoundary extends React.Component {
 
 export default function Dashboard() {
   const { user, company } = useAuth();
+  if (user?.role === 'student') {
+    return (
+      <ErrorBoundary>
+        <StudentDashboard user={user} />
+      </ErrorBoundary>
+    );
+  }
   const isMerchant = !user?.role || user.role === 'merchant';
 
   return (
@@ -61,7 +70,7 @@ function ReviewerDashboard({ user, company }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    ['analytics', 'team', 'settings'].includes(tabParam) ? tabParam : 'queue'
+    ['analytics', 'team', 'settings', 'student_ideas'].includes(tabParam) ? tabParam : 'queue'
   );
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -74,7 +83,7 @@ function ReviewerDashboard({ user, company }) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (tabParam && ['queue', 'analytics', 'team', 'settings'].includes(tabParam)) {
+    if (tabParam && ['queue', 'analytics', 'team', 'settings', 'student_ideas'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [tabParam]);
@@ -274,6 +283,8 @@ function ReviewerDashboard({ user, company }) {
               ? 'Portfolio Analytics & Underwriting Performance'
               : activeTab === 'team'
               ? 'Team & Underwriter Management'
+              : activeTab === 'student_ideas'
+              ? 'Student Venture Idea Funding Queue'
               : 'Underwriting Review Queue'}
           </h1>
           <p className="dashboard-subtitle">
@@ -281,6 +292,8 @@ function ReviewerDashboard({ user, company }) {
               ? 'Real-time approval rates, risk tier histograms, turnaround metrics, and company pipeline intelligence.'
               : activeTab === 'team'
               ? 'Manage authorized underwriters and generate secure invite links for your company.'
+              : activeTab === 'student_ideas'
+              ? 'Confidential student pitches pre-verified by AI market, uniqueness, revenue, and pitch video agents.'
               : 'Autonomous multi-agent risk evaluation queue and decision verification.'}
           </p>
         </div>
@@ -294,6 +307,14 @@ function ReviewerDashboard({ user, company }) {
             style={{ padding: '0.45rem 1rem', fontSize: '0.85rem', fontWeight: 700, borderRadius: '6px' }}
           >
             📋 Review Queue ({pendingCount})
+          </button>
+          <button
+            type="button"
+            className={`filter-btn ${activeTab === 'student_ideas' ? 'active' : ''}`}
+            onClick={() => handleTabChange('student_ideas')}
+            style={{ padding: '0.45rem 1rem', fontSize: '0.85rem', fontWeight: 700, borderRadius: '6px' }}
+          >
+            🎓 Student Ideas
           </button>
           <button
             type="button"
@@ -371,7 +392,9 @@ function ReviewerDashboard({ user, company }) {
         </div>
       )}
 
-      {activeTab === 'analytics' ? (
+      {activeTab === 'student_ideas' ? (
+        <NbfcStudentIdeasTab />
+      ) : activeTab === 'analytics' ? (
         <CompanyAnalytics
           applications={applications}
           company={company}

@@ -26,8 +26,8 @@ export const validateSignupInput = (data = {}) => {
     errors.push('Password must be at least 8 characters.');
   }
 
-  if (role && !['underwriter', 'admin', 'risk_officer', 'viewer', 'merchant', 'finance_company'].includes(role)) {
-    errors.push('Role must be one of: merchant, underwriter, admin, risk_officer, viewer, finance_company.');
+  if (role && !['underwriter', 'admin', 'risk_officer', 'viewer', 'merchant', 'student', 'finance_company'].includes(role)) {
+    errors.push('Role must be one of: student, merchant, underwriter, admin, risk_officer, viewer, finance_company.');
   }
 
   return {
@@ -179,4 +179,77 @@ export const validateGSTIN = (rawGstin) => {
     entityCode: clean[12],
     checksum: actualChecksum
   };
+};
+
+/**
+ * Validates that an external URL is public http/https and does not point to private/loopback networks (SSRF guard).
+ */
+export const isSafePublicUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return { valid: false, reason: 'Empty URL' };
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return { valid: false, reason: 'Invalid URL format' };
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return { valid: false, reason: 'Only http:// and https:// URLs are allowed' };
+  }
+
+  const host = (parsed.hostname || '').toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.local') || host === '::1') {
+    return { valid: false, reason: 'Private or loopback host blocked' };
+  }
+
+  // Block raw IPv4 private/loopback/link-local ranges
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const [, a, b] = ipv4Match.map(Number);
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return { valid: false, reason: 'Private IP range blocked' };
+    }
+  }
+
+  return { valid: true, url: parsed.toString() };
+};
+
+export const validateStudentIdeaInput = (data = {}) => {
+  const errors = [];
+  if (!data.idea_title || String(data.idea_title).trim().length < 3) {
+    errors.push('Idea title must be at least 3 characters.');
+  }
+  if (!data.problem_statement || String(data.problem_statement).trim().length < 15) {
+    errors.push('Problem statement must be at least 15 characters.');
+  }
+  if (!data.solution_description || String(data.solution_description).trim().length < 15) {
+    errors.push('Solution description must be at least 15 characters.');
+  }
+  if (!data.uniqueness_claim || String(data.uniqueness_claim).trim().length < 10) {
+    errors.push('Please explain what makes your idea unique.');
+  }
+  if (!data.revenue_model || String(data.revenue_model).trim().length < 10) {
+    errors.push('Please describe how the idea generates income.');
+  }
+
+  const amount = Number(data.requested_amount);
+  if (isNaN(amount) || amount < 10000 || amount > 50000000) {
+    errors.push('Requested funding amount must be between ₹10,000 and ₹5,00,00,000.');
+  }
+
+  if (data.live_url && String(data.live_url).trim()) {
+    const urlCheck = isSafePublicUrl(String(data.live_url).trim());
+    if (!urlCheck.valid) {
+      errors.push(`Live Product URL invalid: ${urlCheck.reason}`);
+    }
+  }
+
+  return { isValid: errors.length === 0, errors };
 };
