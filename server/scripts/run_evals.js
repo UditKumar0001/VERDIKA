@@ -7,6 +7,7 @@ import { CircuitBreaker } from '../utils/circuitBreaker.js';
 import { isSafePublicUrl } from '../utils/validators.js';
 import { canAccessStudentIdea } from '../models/StudentIdea.js';
 import { generatePresignedObjectUrl } from '../services/videoStorageService.js';
+import { generateStudentIdeaFeedbackPdfBuffer } from '../services/studentFeedbackReportService.js';
 import { config } from '../config/env.js';
 
 const results = [];
@@ -135,6 +136,30 @@ runEval('S3/R2 SigV4 presigner signs private object URLs without leaking secrets
     config.s3SecretAccessKey = prevSecret;
     config.s3Endpoint = prevEp;
   }
+});
+
+await runAsyncEval('Multilingual pitch detection generates English NBFC PDF report', async () => {
+  const buf = await generateStudentIdeaFeedbackPdfBuffer(
+    {
+      id: 'IDEA-LANG1',
+      student_name: 'Riya',
+      idea_title: 'GraminMed',
+      requested_amount: 300000,
+      overall_ai_score: 79,
+      status: 'sent_to_nbfc',
+      video_eval_result: {
+        detectedLanguage: 'Hindi',
+        translatedToEnglish: true,
+        englishTranslatedTranscript: 'Our rural tele-pharmacy connects 12 village clinics with verified medicine delivery.',
+        originalTranscriptExcerpt: 'Hamari tele-pharmacy 12 gaon ke clinics ko medicines supply karti hai.',
+        videoViabilityScore: 81
+      }
+    },
+    'Verdika Capital',
+    { audience: 'nbfc' }
+  );
+  assert.strictEqual(buf.slice(0, 5).toString(), '%PDF-');
+  assert.ok(buf.length > 1500);
 });
 
 const failed = results.filter((r) => !r.passed);

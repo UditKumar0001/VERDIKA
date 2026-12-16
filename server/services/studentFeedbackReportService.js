@@ -68,7 +68,7 @@ export function buildStudentDiagnosticSummary(idea) {
  * - Return on Investment (ROI) & repayment metrics
  * - Adversarial consistency audit & action plan
  */
-export function generateStudentIdeaFeedbackPdfBuffer(idea, companyName = 'Target NBFC') {
+export function generateStudentIdeaFeedbackPdfBuffer(idea, companyName = 'Target NBFC', { audience = 'student' } = {}) {
   return new Promise((resolve, reject) => {
     try {
       const doc = new PDFDocument({ margin: 48, size: 'A4' });
@@ -83,6 +83,12 @@ export function generateStudentIdeaFeedbackPdfBuffer(idea, companyName = 'Target
       const vid = idea.video_eval_result || {};
       const adv = idea.adversarial_result || {};
       const diag = buildStudentDiagnosticSummary(idea);
+      const isNbfcView = audience === 'nbfc';
+
+      const detectedLang = vid.detectedLanguage || 'English';
+      const translationLabel = vid.translatedToEnglish
+        ? `${detectedLang} (Auto-Detected -> Translated to English for NBFC)`
+        : `${detectedLang} (Report Language: English)`;
 
       const addSectionHeader = (title) => {
         doc.moveDown(0.8);
@@ -98,8 +104,12 @@ export function generateStudentIdeaFeedbackPdfBuffer(idea, companyName = 'Target
       };
 
       // Title & Metadata
-      doc.fontSize(18).fillColor('#0f172a').text('Verdika Student Venture AI Diagnostic Report');
-      doc.fontSize(9.5).fillColor('#64748b').text(`Confidential Report for ${idea.student_name || 'Student Founder'} & ${companyName} | Generated ${new Date().toUTCString()}`);
+      doc.fontSize(18).fillColor('#0f172a').text(
+        isNbfcView
+          ? 'Verdika NBFC Confidential Venture & Translated Pitch Report (English)'
+          : 'Verdika Student Venture AI Diagnostic Report'
+      );
+      doc.fontSize(9.5).fillColor('#64748b').text(`Confidential Report for ${idea.student_name || 'Student Founder'} & ${companyName} | Report Language: English | Generated ${new Date().toUTCString()}`);
       doc.moveDown(0.8);
 
       doc.fontSize(10.5).fillColor('#0f172a')
@@ -112,12 +122,21 @@ export function generateStudentIdeaFeedbackPdfBuffer(idea, companyName = 'Target
         doc.fontSize(9.5).fillColor('#334155').text(`Summary: ${idea.ai_summary}`, { lineGap: 2 });
       }
 
-      // 1. Pitch Video & Missing Key Points
-      addSectionHeader(`1. Pitching Video Evaluation & Missing Key Points (${vid.videoViabilityScore ?? 0}/100)`);
+      // 1. Pitch Video, Multilingual Auto-Detection & Missing Key Points
+      addSectionHeader(`1. Multilingual Pitch Video Evaluation & Missing Key Points (${vid.videoViabilityScore ?? 0}/100)`);
       doc.fontSize(9.5).fillColor('#1e293b')
+        .text(`Detected Video Language: ${translationLabel}`)
         .text(`Demo Observed: ${vid.demoObserved === true ? 'Yes' : vid.demoObserved === false ? 'No' : 'Pending NBFC Watch'}   |   Claim Consistency: ${vid.consistencyWithForm || 'Assessed'}`);
-      if (vid.transcriptSummary) {
-        doc.fontSize(9.5).fillColor('#475569').text(`Pitch Summary: ${vid.transcriptSummary}`, { lineGap: 2 });
+      if (vid.englishTranslatedTranscript || vid.transcriptSummary) {
+        doc.moveDown(0.2);
+        doc.fontSize(9.5).fillColor('#334155').text(
+          `English Pitch Translation / Summary: ${vid.englishTranslatedTranscript || vid.transcriptSummary}`,
+          { lineGap: 2 }
+        );
+      }
+      if (vid.originalTranscriptExcerpt) {
+        doc.moveDown(0.15);
+        doc.fontSize(9).fillColor('#64748b').text(`Original Language Excerpt (${detectedLang}): ${vid.originalTranscriptExcerpt}`, { lineGap: 2 });
       }
       doc.moveDown(0.25);
       doc.fontSize(9.5).fillColor('#991b1b').text('Missing Key Points / Pitch Gaps:');
@@ -294,5 +313,141 @@ export async function sendStudentIdeaDiagnosticEmail({ idea, companyName = 'Targ
   } catch (err) {
     logger.error(`[StudentFeedbackReport Error] ${idea.id}:`, err.message);
     return { success: false, error: err.message, recipientEmail };
+  }
+}
+
+/**
+ * Automatically emails the target NBFC the confidential English-translated AI Evaluation + Pitch Report PDF
+ * when a student idea passes AI verification and is routed into the NBFC queue.
+ */
+export async function sendNbfcTranslatedIdeaEmail({ idea, company }) {
+  const nbfcEmail = String(company?.email || '').trim();
+  const companyName = company?.name || 'NBFC Partner';
+  if (!nbfcEmail) {
+    return { success: false, error: 'Target NBFC contact email is not configured.' };
+  }
+
+  const live = idea.live_market_result || {};
+  const uniq = idea.uniqueness_result || {};
+  const rev = idea.revenue_result || {};
+  const vid = idea.video_eval_result || {};
+  const detectedLang = vid.detectedLanguage || 'English';
+
+  const baseClientUrl = (config.clientOrigin || 'https://verdika.vercel.app').replace(/\/$/, '');
+  const reviewUrl = `${baseClientUrl}/student-ideas/${idea.id}`;
+  const subject = `New Verified Student Idea (${idea.overall_ai_score}/100, ${detectedLang} -> English) — ${idea.idea_title}`;
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8" /></head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; margin: 0; padding: 24px; color: #1e293b;">
+      <div style="max-width: 640px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden;">
+        <div style="background: #0f172a; padding: 24px; border-bottom: 3px solid #6366f1;">
+          <h1 style="color: #ffffff; margin: 0; font-size: 19px;">VERDIKA CONFIDENTIAL NBFC DEAL MEMO (ENGLISH)</h1>
+          <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 13px;">Zero-Leak Isolation • Visible only to ${companyName} & ${idea.student_name}</p>
+        </div>
+
+        <div style="padding: 28px 24px;">
+          <p style="margin-top: 0; font-size: 15px;">Hello <strong>${companyName} Underwriting Desk</strong>,</p>
+          <p style="font-size: 14px; line-height: 1.55; color: #475569;">
+            A verified student funding application <strong>${idea.idea_title}</strong> (<code>${idea.id}</code>) by <strong>${idea.student_name}</strong> (${idea.college_name || 'Student Innovator'}) has passed Verdika's 5-Agent AI verification pipeline.
+          </p>
+
+          <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px;">
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 8px 0; color: #64748b;">Requested Funding:</td>
+              <td style="padding: 8px 0; font-weight: 700; text-align: right;">₹${Number(idea.requested_amount || 0).toLocaleString('en-IN')} (${idea.tenure_months || 24} mo)</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 8px 0; color: #64748b;">Detected Video Language:</td>
+              <td style="padding: 8px 0; font-weight: 700; text-align: right;">${detectedLang}${vid.translatedToEnglish ? ' → Translated to English' : ''}</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 8px 0; color: #64748b;">Overall AI Score:</td>
+              <td style="padding: 8px 0; font-weight: 700; text-align: right;">${idea.overall_ai_score}/100</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 8px 0; color: #64748b;">Market / Uniqueness / ROI:</td>
+              <td style="padding: 8px 0; font-weight: 700; text-align: right;">${live.liveScore ?? 0} / ${uniq.uniquenessScore ?? 0} / ${rev.revenueViabilityScore ?? 0}</td>
+            </tr>
+          </table>
+
+          <div style="background: #f8fafc; border-left: 4px solid #6366f1; padding: 14px; border-radius: 6px; margin: 16px 0;">
+            <div style="font-size: 12px; font-weight: 700; color: #4338ca; text-transform: uppercase; margin-bottom: 6px;">English Translation of Pitch Video & Evaluation</div>
+            <p style="margin: 0; font-size: 13.5px; line-height: 1.5; color: #334155;">
+              ${vid.englishTranslatedTranscript || vid.transcriptSummary || idea.ai_summary}
+            </p>
+          </div>
+
+          <p style="font-size: 13px; color: #475569;">
+            The complete translated English NBFC Report PDF is attached to this email. Use the secure portal below to watch the original pitch video and approve/decline the facility.
+          </p>
+
+          <div style="text-align: center; margin: 24px 0 8px;">
+            <a href="${reviewUrl}" style="background: #4f46e5; color: #ffffff; text-decoration: none; padding: 11px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">
+              Review Confidential Pitch & Video →
+            </a>
+          </div>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const text = [
+    `VERDIKA NBFC ENGLISH DEAL MEMO — ${idea.idea_title} (${idea.id})`,
+    `Student: ${idea.student_name} (${idea.college_name || 'Student'})`,
+    `Requested: INR ${Number(idea.requested_amount || 0).toLocaleString('en-IN')}`,
+    `Video Language Detected: ${detectedLang} (Translated to English)`,
+    `Overall AI Score: ${idea.overall_ai_score}/100`,
+    `English Video Summary: ${vid.englishTranslatedTranscript || vid.transcriptSummary || idea.ai_summary}`,
+    `Review privately at: ${reviewUrl}`
+  ].join('\n');
+
+  let attachments = [];
+  try {
+    const pdfBuffer = await generateStudentIdeaFeedbackPdfBuffer(idea, companyName, { audience: 'nbfc' });
+    if (pdfBuffer && pdfBuffer.length > 0) {
+      attachments.push({
+        filename: `Verdika-NBFC-English-Report-${idea.id}.pdf`,
+        content: pdfBuffer
+      });
+    }
+  } catch (pdfErr) {
+    logger.warn(`[NbfcTranslatedReport] PDF generation warning for ${idea.id}:`, pdfErr.message);
+  }
+
+  try {
+    const emailResult = await sendEmail({
+      to: nbfcEmail,
+      subject,
+      html,
+      text,
+      fromName: 'Verdika NBFC Deal Desk',
+      attachments
+    });
+
+    await Notification.create({
+      application_id: idea.id,
+      recipient_email: nbfcEmail,
+      recipient_name: companyName,
+      subject,
+      decision: idea.ai_decision || 'sent_to_nbfc',
+      content_html: html,
+      status: 'sent'
+    });
+
+    logger.info(`[NbfcTranslatedReport] Sent English NBFC report to ${nbfcEmail} (${companyName}) for ${idea.id} [Detected: ${detectedLang}, Provider: ${emailResult.provider}]`);
+    return {
+      success: true,
+      sentVia: emailResult.provider,
+      recipientEmail: nbfcEmail,
+      detectedLanguage: detectedLang,
+      pdfAttached: attachments.length > 0
+    };
+  } catch (err) {
+    logger.error(`[NbfcTranslatedReport Error] ${idea.id}:`, err.message);
+    return { success: false, error: err.message, recipientEmail: nbfcEmail };
   }
 }

@@ -257,6 +257,12 @@ export default function StudentIdeaApply() {
               <code>{submittedResult.feedbackNotification?.recipientEmail || idea.student_email}</code>
               {submittedResult.feedbackNotification?.sentVia ? ` (${submittedResult.feedbackNotification.sentVia})` : ''}.
             </div>
+            {sentToNbfc && (
+              <div style={{ marginTop: '0.35rem', fontSize: '0.88rem' }}>
+                🌐 <strong>Translated English NBFC Memo Dispatched:</strong> Video language detected as{' '}
+                <strong>{idea.video_eval_result?.detectedLanguage || 'Auto-Detected'}</strong> — translated English report sent privately to <strong>{idea.company_name || selectedCompany?.name}</strong>.
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
@@ -627,8 +633,9 @@ export default function StudentIdeaApply() {
               />
             </div>
 
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', background: 'var(--bg-card)', padding: '0.6rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-              ☁️ <strong>500+ Student Scale Architecture:</strong> Supports direct-to-cloud S3 / Cloudflare R2 presigned uploads (zero Node.js RAM/disk bottleneck), bounded AI concurrency queues, and automatic 30-day binary cleanup after evaluation.
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', background: 'var(--bg-card)', padding: '0.6rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              <div>🌐 <strong>Multilingual Pitch Support:</strong> Speak naturally in <strong>English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi, or Hinglish</strong> — our AI automatically detects your language and sends a clean <strong>English-translated report</strong> to the NBFC.</div>
+              <div>☁️ <strong>500+ Student Scale Architecture:</strong> Direct-to-cloud S3 / Cloudflare R2 presigned uploads, bounded AI concurrency queues, and automatic 30-day binary cleanup.</div>
             </div>
           </div>
 

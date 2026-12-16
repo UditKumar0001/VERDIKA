@@ -208,11 +208,27 @@ export default function StudentIdeaDetail() {
               </div>
               <div style={{ padding: '0.85rem', borderRadius: '8px', background: 'var(--bg-input)' }}>
                 <strong>4. Pitch Video Evaluation — {vid.videoViabilityScore ?? 0}/100</strong>
-                <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                  Consistency: <strong>{vid.consistencyWithForm || 'Pending'}</strong>
-                  {vid.demoObserved !== null && vid.demoObserved !== undefined ? ` • Demo Observed: ${vid.demoObserved ? 'Yes' : 'No'}` : ''}
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
+                  <span className="badge badge-approved" style={{ fontSize: '0.72rem' }}>
+                    🗣️ {vid.detectedLanguage || 'English'}{vid.translatedToEnglish ? ' → Translated to English' : ''}
+                  </span>
+                  <span className="badge badge-review" style={{ fontSize: '0.72rem' }}>
+                    Consistency: {vid.consistencyWithForm || 'Pending'}
+                  </span>
+                  {vid.demoObserved !== null && vid.demoObserved !== undefined && (
+                    <span className="badge badge-review" style={{ fontSize: '0.72rem' }}>
+                      Demo Observed: {vid.demoObserved ? 'Yes' : 'No'}
+                    </span>
+                  )}
                 </div>
-                <div className="text-muted" style={{ fontSize: '0.83rem', marginTop: '0.2rem' }}>{vid.transcriptSummary}</div>
+                <div className="text-muted" style={{ fontSize: '0.83rem', marginTop: '0.4rem' }}>
+                  <strong>English Report Summary:</strong> {vid.englishTranslatedTranscript || vid.transcriptSummary}
+                </div>
+                {vid.originalTranscriptExcerpt && (
+                  <div className="text-muted" style={{ fontSize: '0.78rem', marginTop: '0.3rem', fontStyle: 'italic' }}>
+                    Original Spoken Excerpt ({vid.detectedLanguage}): {vid.originalTranscriptExcerpt}
+                  </div>
+                )}
                 {Array.isArray(vid.missingKeyPoints) && vid.missingKeyPoints.length > 0 && (
                   <div style={{ fontSize: '0.8rem', marginTop: '0.35rem', color: '#f59e0b' }}>
                     <strong>Missing Video Points:</strong> {vid.missingKeyPoints.join(' • ')}

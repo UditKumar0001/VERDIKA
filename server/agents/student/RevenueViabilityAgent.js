@@ -64,6 +64,7 @@ export class RevenueViabilityAgent extends BaseAgent {
     baseScore = Math.max(15, Math.min(95, Math.round(baseScore)));
 
     const prompt = `You are an NBFC Credit & Revenue Viability Agent evaluating whether a student venture can realistically generate income and repay an NBFC facility.
+Write ALL JSON output strings in clear institutional English, even if the student wrote any input in Hindi, Marathi, Tamil, Telugu, or another regional language.
 Respond strictly with JSON ONLY.
 
 Idea: ${input.idea_title}

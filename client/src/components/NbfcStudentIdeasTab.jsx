@@ -101,7 +101,14 @@ export default function NbfcStudentIdeasTab() {
                   <td><strong>{idea.revenue_result?.revenueViabilityScore ?? 0}/100</strong></td>
                   <td>
                     {idea.has_video_file || idea.pitch_video_url ? (
-                      <span className="badge badge-approved">🎥 {idea.video_eval_result?.videoViabilityScore ?? 0}/100</span>
+                      <div>
+                        <span className="badge badge-approved">🎥 {idea.video_eval_result?.videoViabilityScore ?? 0}/100</span>
+                        {idea.video_eval_result?.detectedLanguage && (
+                          <div className="text-muted" style={{ fontSize: '0.72rem', marginTop: '0.2rem' }}>
+                            🌐 {idea.video_eval_result.detectedLanguage}{idea.video_eval_result.translatedToEnglish ? ' → EN' : ''}
+                          </div>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-muted">None</span>
                     )}

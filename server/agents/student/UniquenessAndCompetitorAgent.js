@@ -100,6 +100,7 @@ export class UniquenessAndCompetitorAgent extends BaseAgent {
     }
 
     const prompt = `You are a Venture & NBFC Innovation Evaluator assessing whether a student's startup idea is genuinely unique in the Indian & global market.
+Write ALL JSON output fields strictly in clear institutional English even if the applicant wrote in Hindi, Marathi, Tamil, Telugu, or another language.
 Evaluate strictly using the JSON schema below. Respond with JSON ONLY.
 
 Idea Title: ${input.idea_title}

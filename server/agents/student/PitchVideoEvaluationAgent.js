@@ -31,6 +31,12 @@ export class PitchVideoEvaluationAgent extends BaseAgent {
         videoAttached: true,
         analysisMode: 'external_link_verified',
         externalUrl: urlCheck.valid ? urlCheck.url : videoUrl,
+        detectedLanguage: 'Pending Video Inspection',
+        spokenLanguages: [],
+        translatedToEnglish: false,
+        reportLanguage: 'English',
+        englishTranslatedTranscript: '',
+        originalTranscriptExcerpt: '',
         demoObserved: null,
         requiresHumanWatch: true,
         videoViabilityScore: urlCheck.valid ? 65 : 35,
@@ -55,6 +61,12 @@ export class PitchVideoEvaluationAgent extends BaseAgent {
         agent: this.name,
         videoAttached: false,
         analysisMode: 'none',
+        detectedLanguage: 'N/A (No Video)',
+        spokenLanguages: [],
+        translatedToEnglish: false,
+        reportLanguage: 'English',
+        englishTranslatedTranscript: '',
+        originalTranscriptExcerpt: '',
         demoObserved: null,
         requiresHumanWatch: false,
         videoViabilityScore: 45,
@@ -116,8 +128,14 @@ export class PitchVideoEvaluationAgent extends BaseAgent {
           }
 
           if (fileState === FileState.ACTIVE) {
-            const evalPrompt = `You are Verdika's Pitch Video Verification Agent for an NBFC.
-Analyze BOTH the audio speech and visual video frames of this student's startup pitch video, and compare them with the form claims below.
+            const evalPrompt = `You are Verdika's Multilingual Pitch Video Verification Agent for Indian NBFCs.
+The founder may speak in ANY language or code-switched mix — including English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi, Odia, Urdu, Hinglish, Tanglish, etc.
+
+Tasks:
+1. Automatically detect the primary spoken language(s) in the video audio.
+2. Listen to the spoken pitch and watch all video frames (product demo, slides, prototype, shop/users).
+3. Translate ALL findings, spoken pitch content, visual observations, missing key points, and red flags into clear, institutional ENGLISH for the NBFC underwriter report.
+4. Compare the spoken pitch claims against the written application form below.
 Respond ONLY with valid JSON matching the schema.
 
 Written Application Claims:
@@ -131,15 +149,20 @@ Written Application Claims:
 
 JSON Schema:
 {
-  "transcriptSummary": "<3-4 sentence summary of what the founder pitched in the video>",
+  "detectedLanguage": "<Primary detected language, e.g. Hindi, Marathi, Tamil, Telugu, English, Hinglish>",
+  "spokenLanguages": ["<language 1>", "<language 2 if bilingual>"],
+  "translatedToEnglish": <boolean true if any non-English speech was translated into English>,
+  "originalTranscriptExcerpt": "<2-3 sentence excerpt in the original spoken language/script, or empty string if English>",
+  "englishTranslatedTranscript": "<4-6 sentence faithful English translation of what the founder said in the pitch video>",
+  "transcriptSummary": "<Concise English executive summary for NBFC underwriter>",
   "demoObserved": <boolean true if actual working app/product/prototype visuals are shown>,
-  "visualObservations": "<1-2 sentences describing what appears on screen (e.g. live app demo, slides, founder talking)>",
+  "visualObservations": "<1-2 English sentences describing what appears on screen (live app demo, slides, founder talking)>",
   "consistencyWithForm": "<Matched | Partial Mismatch | Contradiction>",
   "clarityScore": <number 0-100>,
   "convictionScore": <number 0-100>,
   "videoViabilityScore": <number 0-100>,
-  "missingKeyPoints": ["<missing topic/proof in video pitch such as pricing, competitor edge, traction proof, or live demo>"],
-  "redFlags": ["<flag if any>"]
+  "missingKeyPoints": ["<English list of missing topics/proofs such as pricing, competitor edge, traction proof, or live demo>"],
+  "redFlags": ["<English flag if any>"]
 }`;
 
             const aiRes = await generateStructuredGeminiJson([
@@ -153,19 +176,33 @@ JSON Schema:
             ]);
 
             if (aiRes.parsed && typeof aiRes.parsed.videoViabilityScore === 'number') {
+              const detectedLang = String(aiRes.parsed.detectedLanguage || 'English');
+              const spokenLangs = Array.isArray(aiRes.parsed.spokenLanguages) && aiRes.parsed.spokenLanguages.length > 0
+                ? aiRes.parsed.spokenLanguages
+                : [detectedLang];
+              const isTranslated = typeof aiRes.parsed.translatedToEnglish === 'boolean'
+                ? aiRes.parsed.translatedToEnglish
+                : !/^english$/i.test(detectedLang.trim());
+
               return {
                 agent: this.name,
                 videoAttached: true,
                 fileName: videoName,
                 fileSizeBytes: fileSize,
                 analysisMode: `gemini_multimodal_${aiRes.modelUsed}`,
+                detectedLanguage: detectedLang,
+                spokenLanguages: spokenLangs,
+                translatedToEnglish: isTranslated,
+                reportLanguage: 'English',
+                originalTranscriptExcerpt: String(aiRes.parsed.originalTranscriptExcerpt || ''),
+                englishTranslatedTranscript: String(aiRes.parsed.englishTranslatedTranscript || aiRes.parsed.transcriptSummary || ''),
                 demoObserved: Boolean(aiRes.parsed.demoObserved),
                 requiresHumanWatch: true,
                 videoViabilityScore: Math.max(0, Math.min(100, Math.round(aiRes.parsed.videoViabilityScore))),
                 clarityScore: Number(aiRes.parsed.clarityScore ?? 75),
                 convictionScore: Number(aiRes.parsed.convictionScore ?? 75),
                 consistencyWithForm: String(aiRes.parsed.consistencyWithForm || 'Matched'),
-                transcriptSummary: String(aiRes.parsed.transcriptSummary || ''),
+                transcriptSummary: String(aiRes.parsed.transcriptSummary || aiRes.parsed.englishTranslatedTranscript || ''),
                 visualObservations: String(aiRes.parsed.visualObservations || ''),
                 missingKeyPoints: Array.isArray(aiRes.parsed.missingKeyPoints)
                   ? aiRes.parsed.missingKeyPoints.slice(0, 5)
@@ -191,6 +228,12 @@ JSON Schema:
         fileName: videoName,
         fileSizeBytes: fileSize,
         analysisMode: 'metadata_and_human_review',
+        detectedLanguage: 'Auto-Detect (Supports English, Hindi, Marathi, Tamil, Telugu, etc.)',
+        spokenLanguages: [],
+        translatedToEnglish: false,
+        reportLanguage: 'English',
+        originalTranscriptExcerpt: '',
+        englishTranslatedTranscript: '',
         demoObserved: null,
         requiresHumanWatch: true,
         videoViabilityScore: 68,

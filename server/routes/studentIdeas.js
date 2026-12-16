@@ -15,7 +15,8 @@ import { processUploadedDocument } from '../services/documentProcessorService.js
 import { sendDecisionNotification } from '../services/notificationService.js';
 import {
   generateStudentIdeaFeedbackPdfBuffer,
-  sendStudentIdeaDiagnosticEmail
+  sendStudentIdeaDiagnosticEmail,
+  sendNbfcTranslatedIdeaEmail
 } from '../services/studentFeedbackReportService.js';
 import {
   isObjectStorageConfigured,
@@ -277,10 +278,24 @@ router.post('/apply/:companySlug', requireAuth, ideaUploadLimiter, (req, res, ne
       logger.warn(`[StudentIdeas Feedback Email Warning] ${evaluated.id}:`, fbErr.message);
     }
 
+    // Automatically email target NBFC the confidential Translated English Report PDF when verified for review
+    let nbfcNotification = null;
+    if (evalResult.status === 'sent_to_nbfc' && company.email) {
+      try {
+        nbfcNotification = await sendNbfcTranslatedIdeaEmail({
+          idea: evaluated,
+          company
+        });
+      } catch (nbfcErr) {
+        logger.warn(`[StudentIdeas NBFC Email Warning] ${evaluated.id}:`, nbfcErr.message);
+      }
+    }
+
     return res.status(201).json({
       idea: evaluated.toClientJSON(company.name),
       company: { id: company.id, name: company.name, slug: company.slug },
-      feedbackNotification
+      feedbackNotification,
+      nbfcNotification
     });
   } catch (error) {
     logger.error('[StudentIdeas Submit Error]:', error);
@@ -471,9 +486,14 @@ router.get('/:id/feedback-pdf', requireMediaAuth, async (req, res) => {
     }
 
     const comp = await Company.findById(idea.company_id).catch(() => null);
-    const pdfBuffer = await generateStudentIdeaFeedbackPdfBuffer(idea, comp?.name || 'Target NBFC');
+    const isNbfcUser = ['admin', 'underwriter', 'risk_officer'].includes(req.user.role);
+    const audience = req.query.view === 'nbfc' || isNbfcUser ? 'nbfc' : 'student';
+    const pdfBuffer = await generateStudentIdeaFeedbackPdfBuffer(idea, comp?.name || 'Target NBFC', { audience });
+    const filename = audience === 'nbfc'
+      ? `Verdika-NBFC-English-Report-${idea.id}.pdf`
+      : `Verdika-Idea-Feedback-${idea.id}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="Verdika-Idea-Feedback-${idea.id}.pdf"`);
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     res.setHeader('Cache-Control', 'private, no-store');
     return res.send(pdfBuffer);
   } catch (error) {
