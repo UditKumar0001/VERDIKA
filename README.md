@@ -33,7 +33,7 @@
 
 ---
 
-## ✨ Key Platform Features
+##  Key Platform Features
 
 ### 🔐 Authentication, 2FA & Security
 - **Email 2FA OTP:** Every sign-in across all roles (`super_admin`, `admin`, `underwriter`, and `merchant`) is protected by a 6-digit persistent SQLite OTP dispatched via **Brevo REST API** or **Gmail SMTP (Nodemailer)**.
@@ -67,7 +67,7 @@
 
 ---
 
-## 🚀 Local Setup & Running
+##  Local Setup & Running
 
 ### 1. Clone the repository
 ```bash
